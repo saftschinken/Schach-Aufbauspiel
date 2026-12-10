@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kampf-Prototyp</title>
+<meta name="claude:search" content="Spielbarer Prototyp eines rundenbasierten Kampfes auf einem 8x8-Schachbrett. Zwei Spieler ziehen abwechselnd am selben Gerät mit Armeegruppen wie Kavallerie, Bogenschützen und Fußvolk, die sich wie Schachfiguren bewegen. Wahlweise klassisches Schlagen oder Gefecht mit Truppenstärke und Fernkampf.">
+<style>
+/* VOICE: nüchterner Kriegsrat, Prototyp ohne Zierrat
+   IDEA: Kartentisch eines Feldlagers, Truppenmarken auf einem Brett
+   PICTURE: das Brett selbst, groß, Marken mit Figur, Name und Stärkebalken
+   COLOUR and TYPE: Pergament und Holz, Blau gegen Rot; System-Sans
+   LAYOUT: Brett links, Lagebericht rechts; unter 760px gestapelt */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#16181c);--ink:light-dark(#1b1b1b,#ebe7de);--mute:light-dark(#6b655a,#a29d92);--panel:light-dark(#fffdf8,#20232a);--line:light-dark(#d8cfbd,#343843);--l:#eadcbc;--d:#a7865a;--b:#2f5fa8;--r:#b23a2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1160px;margin:0 auto;padding:20px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+h1{font-size:28px;line-height:1.1;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;max-width:min(680px,calc(100vh - 120px));border:6px solid #5b4430;border-radius:6px;box-shadow:0 6px 18px #0003;user-select:none}
+.sq{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;container-type:size}
+.sq.l{background:var(--l)}.sq.d{background:var(--d)}
+.sq.sel{box-shadow:inset 0 0 0 4px #f2c230}
+.sq.last{box-shadow:inset 0 0 0 3px #f2c23088}
+.sq .co{position:absolute;left:3px;bottom:1px;font-size:10px;color:#0007}
+.dot{position:absolute;width:26%;height:26%;border-radius:50%;background:#2a2a2a55}
+.sq.atk::after{content:"";position:absolute;inset:6%;border:4px solid #d62d20;border-radius:50%}
+.sq.shoot::after{border-style:dashed}
+.u{width:84%;height:84%;border-radius:12%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 0 #0004,inset 0 1px 0 #fff4;line-height:1}
+.u.s0{background:var(--b)}.u.s1{background:var(--r)}
+.u .g{font-size:42cqh;font-variant-emoji:text}
+.u .n{font-size:13cqh;margin-top:2cqh;font-weight:600;letter-spacing:.2px}
+.u .hp{width:76%;height:7cqh;background:#0006;border-radius:3px;margin-top:4cqh;overflow:hidden}
+.u .hp i{display:block;height:100%;background:#8fe07a}
+.u.hurt .hp i{background:#f2c230}.u.crit .hp i{background:#ff6b5e}
+.side{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.turn{font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.chip{width:18px;height:18px;border-radius:4px;flex:none}
+.warn{color:#d62d20;font-weight:600;margin-top:6px;min-height:1.5em}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,select{font:inherit;font-size:15px;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #f2c230;outline-offset:2px}
+button.pri{background:#5b4430;color:#fff;border-color:#5b4430}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:4px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.num{text-align:right;white-space:nowrap}
+.gl{font-size:20px;line-height:1}
+.log{max-height:220px;overflow:auto;font-size:14px;margin:6px 0 0;padding:0;list-style:none}
+.log li{margin:2px 0}
+.small{font-size:13px;color:var(--mute);margin:8px 0 0}
+.over{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:5}
+.over.on{display:grid}
+.over .card{max-width:360px;text-align:center}
+.over h2{margin:0 0 8px}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}.board{max-width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main>
+    <h1>Kampf-Prototyp</h1>
+    <p class="sub">Zwei Heere, ein Schachbrett. Abwechselnd ziehen am selben Gerät, Blau beginnt.</p>
+    <div class="board" id="board" role="grid" aria-label="Spielbrett"></div>
+  </main>
+  <aside class="side">
+    <div class="card">
+      <div class="turn"><span class="chip" id="chip"></span><span id="turn"></span></div>
+      <div class="warn" id="warn"></div>
+      <div class="row">
+        <button id="undo">Zug zurück</button>
+        <button id="new" class="pri">Neues Spiel</button>
+      </div>
+      <div class="row" style="align-items:center">
+        <label for="mode">Kampfregel</label>
+        <select id="mode">
+          <option value="gefecht">Gefecht (Stärke, Fernkampf)</option>
+          <option value="klassisch">Klassisch (Schlagen wie Schach)</option>
+        </select>
+      </div>
+      <p class="small" id="modeinfo"></p>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th></th><th>Einheit</th><th>zieht wie</th><th class="num">Stärke</th><th class="num">Angriff</th></tr></thead>
+        <tbody id="legend"></tbody>
+      </table>
+      <p class="small">Fern = greift aus der Distanz an und bleibt stehen.</p>
+    </div>
+    <div class="card">
+      <strong>Gefechtsbericht</strong>
+      <ul class="log" id="log"></ul>
+    </div>
+  </aside>
+</div>
+<div class="over" id="over"><div class="card"><h2 id="overT"></h2><p id="overP"></p><button class="pri" id="again">Neues Spiel</button></div></div>
+<script>
+{
+const T={
+  P:{name:'Fußvolk',short:'Fußvolk',chess:'Bauer',g:'♟',hp:10,atk:4,ranged:false},
+  N:{name:'Kavallerie',short:'Kavallerie',chess:'Springer',g:'♞',hp:12,atk:6,ranged:false},
+  B:{name:'Bogenschützen',short:'Bogen',chess:'Läufer',g:'♝',hp:8,atk:4,ranged:true},
+  R:{name:'Bogenschützen',short:'Bogen',chess:'Turm',g:'♜',hp:8,atk:4,ranged:true},
+  Q:{name:'Garde',short:'Garde',chess:'Dame',g:'♛',hp:16,atk:7,ranged:false},
+  K:{name:'Feldherr',short:'Feldherr',chess:'König',g:'♚',hp:12,atk:3,ranged:false}
+};
+const SIDE=['Blau','Rot'],COL=['var(--b)','var(--r)'];
+const FILES='abcdefgh';
+const $=id=>document.getElementById(id);
+let S,hist=[],sel=null,targets=[];
+
+function fresh(mode){
+  const b=Array.from({length:8},()=>Array(8).fill(null));
+  const back='RNBQKBNR';
+  for(let c=0;c<8;c++){
+    b[0][c]=mk(back[c],1);b[1][c]=mk('P',1);
+    b[6][c]=mk('P',0);b[7][c]=mk(back[c],0);
+  }
+  return {b,turn:0,mode,log:[],last:null,winner:null,n:1};
+}
+function mk(t,side){return {t,side,hp:T[t].hp}}
+const on=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+const sqName=(r,c)=>FILES[c]+(8-r);
+
+function moves(b,r,c){
+  const p=b[r][c],out=[];if(!p)return out;
+  const add=(rr,cc)=>{if(!on(rr,cc))return false;const q=b[rr][cc];
+    if(!q){out.push({r:rr,c:cc,atk:false});return true}
+    if(q.side!==p.side)out.push({r:rr,c:cc,atk:true});return false};
+  const slide=dirs=>dirs.forEach(([dr,dc])=>{let rr=r+dr,cc=c+dc;while(add(rr,cc)){rr+=dr;cc+=dc}});
+  const step=offs=>offs.forEach(([dr,dc])=>add(r+dr,c+dc));
+  const D=[[1,1],[1,-1],[-1,1],[-1,-1]],O=[[1,0],[-1,0],[0,1],[0,-1]];
+  switch(p.t){
+    case 'P':{const d=p.side===0?-1:1,start=p.side===0?6:1;
+      if(on(r+d,c)&&!b[r+d][c]){out.push({r:r+d,c,atk:false});
+        if(r===start&&!b[r+2*d][c])out.push({r:r+2*d,c,atk:false})}
+      for(const dc of[-1,1]){const rr=r+d,cc=c+dc;if(on(rr,cc)&&b[rr][cc]&&b[rr][cc].side!==p.side)out.push({r:rr,c:cc,atk:true})}
+      break}
+    case 'N':step([[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]);break;
+    case 'B':slide(D);break;
+    case 'R':slide(O);break;
+    case 'Q':slide(D.concat(O));break;
+    case 'K':step(D.concat(O));break;
+  }
+  return out;
+}
+function threatened(b,side){
+  let kr=-1,kc=-1;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=b[r][c];if(p&&p.t==='K'&&p.side===side){kr=r;kc=c}}
+  if(kr<0)return false;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=b[r][c];
+    if(p&&p.side!==side&&moves(b,r,c).some(m=>m.atk&&m.r===kr&&m.c===kc))return true}
+  return false;
+}
+function hasMoves(b,side){
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=b[r][c];if(p&&p.side===side&&moves(b,r,c).length)return true}
+  return false;
+}
+
+function act(fr,fc,m){
+  hist.push(JSON.stringify(S));
+  const b=S.b,a=b[fr][fc],who=SIDE[a.side],A=T[a.t],from=sqName(fr,fc),to=sqName(m.r,m.c);
+  let line,moved=true,killedKing=false;
+  if(!m.atk){
+    b[m.r][m.c]=a;b[fr][fc]=null;
+    line=`${who}: ${A.name} ${from} → ${to}`;
+  }else{
+    const d=b[m.r][m.c],Dn=T[d.t].name;
+    if(S.mode==='klassisch'){
+      killedKing=d.t==='K';b[m.r][m.c]=a;b[fr][fc]=null;
+      line=`${who}: ${A.name} ${from} schlägt ${Dn} auf ${to}`;
+    }else{
+      d.hp-=A.atk;
+      if(d.hp<=0){
+        killedKing=d.t==='K';b[m.r][m.c]=null;
+        if(A.ranged){moved=false;line=`${who}: ${A.name} ${from} beschießt ${to}, ${Dn} vernichtet`}
+        else{b[m.r][m.c]=a;b[fr][fc]=null;line=`${who}: ${A.name} ${from} überrennt ${Dn} auf ${to}`}
+      }else{
+        moved=false;
+        line=`${who}: ${A.name} ${from} ${A.ranged?'beschießt':'greift an'} ${Dn} auf ${to} (−${A.atk}, Rest ${d.hp})`;
+        if(!A.ranged){const back=Math.floor(T[d.t].atk/2);
+          if(back>0){a.hp-=back;line+=`, Gegenschlag −${back}`;
+            if(a.hp<=0){b[fr][fc]=null;line+=`, ${A.name} fällt`;if(a.t==='K')S.winner=1-a.side}}}
+      }
+    }
+  }
+  const nr=moved?m.r:fr,nc=moved?m.c:fc,np=b[nr][nc];
+  if(np&&np.t==='P'&&(nr===0||nr===7)){np.t='Q';np.hp=T.Q.hp;line+=' und wird zur Garde befördert'}
+  S.log.unshift(`${S.n}. ${line}`);
+  S.last=[[fr,fc],[m.r,m.c]];
+  if(killedKing)S.winner=a.side;
+  if(S.winner==null){
+    S.turn=1-S.turn;if(S.turn===0)S.n++;
+    if(!hasMoves(b,S.turn))S.winner=1-S.turn;
+  }
+  sel=null;targets=[];render();
+}
+
+function click(r,c){
+  if(S.winner!=null)return;
+  const t=targets.find(m=>m.r===r&&m.c===c);
+  if(sel&&t){act(sel[0],sel[1],t);return}
+  const p=S.b[r][c];
+  if(p&&p.side===S.turn){
+    if(sel&&sel[0]===r&&sel[1]===c){sel=null;targets=[]}
+    else{sel=[r,c];targets=moves(S.b,r,c)}
+  }else{sel=null;targets=[]}
+  render();
+}
+
+function unitHTML(p){
+  const A=T[p.t],f=p.hp/A.hp,cls=f<=.34?' crit':f<=.67?' hurt':'';
+  const bar=S.mode==='gefecht'?`<span class="hp"><i style="width:${Math.max(0,f*100)}%"></i></span>`:'';
+  return `<span class="u s${p.side}${cls}" title="${A.name} (${A.chess})${S.mode==='gefecht'?` Stärke ${p.hp}/${A.hp}`:''}"><span class="g">${A.g}</span><span class="n">${A.short}</span>${bar}</span>`;
+}
+
+function render(){
+  const b=S.b,sp=sel&&b[sel[0]][sel[1]],ranged=S.mode==='gefecht'&&sp&&T[sp.t].ranged;
+  let h='';
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const t=targets.find(m=>m.r===r&&m.c===c);
+    const last=S.last&&S.last.some(([a,d])=>a===r&&d===c);
+    const cls=['sq',(r+c)%2?'d':'l'];
+    if(sel&&sel[0]===r&&sel[1]===c)cls.push('sel');else if(last)cls.push('last');
+    if(t&&t.atk){cls.push('atk');if(ranged)cls.push('shoot')}
+    const p=b[r][c];
+    h+=`<div class="${cls.join(' ')}" data-r="${r}" data-c="${c}" role="gridcell" aria-label="${sqName(r,c)}${p?' '+SIDE[p.side]+' '+T[p.t].name:''}">`+
+      (p?unitHTML(p):'')+(t&&!t.atk?'<span class="dot"></span>':'')+
+      (c===0||r===7?`<span class="co">${r===7?FILES[c]:''}${c===0?8-r:''}</span>`:'')+`</div>`;
+  }
+  $('board').innerHTML=h;
+  $('chip').style.background=COL[S.turn];
+  $('turn').textContent=S.winner!=null?`${SIDE[S.winner]} hat gewonnen`:`${SIDE[S.turn]} ist am Zug (Runde ${S.n})`;
+  $('warn').textContent=S.winner==null&&threatened(b,S.turn)?'Achtung: dein Feldherr wird bedroht!':'';
+  $('log').innerHTML=S.log.map(l=>`<li>${l}</li>`).join('');
+  $('undo').disabled=!hist.length;
+  $('mode').value=S.mode;
+  $('modeinfo').textContent=S.mode==='gefecht'
+    ?'Jeder Angriff zieht Stärke ab. Nahkämpfer rücken nur nach, wenn das Ziel vernichtet ist, und kassieren sonst einen Gegenschlag (halber Angriff des Verteidigers). Bogenschützen schießen und bleiben stehen. Wer den gegnerischen Feldherrn vernichtet, gewinnt.'
+    :'Wie im Schach: Angreifer schlägt das Ziel sofort. Wer den gegnerischen Feldherrn schlägt, gewinnt (kein Schachmatt nötig).';
+  $('legend').innerHTML=['P','N','B','R','Q','K'].map(k=>{const A=T[k];
+    return `<tr><td class="gl">${A.g}</td><td>${A.name}${A.ranged?' <small>(Fern)</small>':''}</td><td>${A.chess}</td><td class="num">${A.hp}</td><td class="num">${A.atk}</td></tr>`}).join('');
+  const ov=$('over');
+  if(S.winner!=null){ov.classList.add('on');$('overT').textContent=`${SIDE[S.winner]} gewinnt`;
+    $('overP').textContent=`Nach ${S.n} Runden ist der Feldherr von ${SIDE[1-S.winner]} gefallen oder hat keine Züge mehr.`}
+  else ov.classList.remove('on');
+}
+
+function newGame(mode){S=fresh(mode||$('mode').value);hist=[];sel=null;targets=[];render()}
+$('board').addEventListener('click',e=>{const q=e.target.closest('.sq');if(q)click(+q.dataset.r,+q.dataset.c)});
+$('undo').addEventListener('click',()=>{if(!hist.length)return;S=JSON.parse(hist.pop());sel=null;targets=[];render()});
+$('new').addEventListener('click',()=>newGame());
+$('again').addEventListener('click',()=>newGame());
+$('over').addEventListener('click',e=>{if(e.target===$('over'))$('over').classList.remove('on')});
+$('mode').addEventListener('change',e=>{
+  if(hist.length===0)newGame(e.target.value);
+  else{S.mode=e.target.value;render();S.log.unshift(`Regel gewechselt: ${S.mode==='gefecht'?'Gefecht':'Klassisch'}`);render()}
+});
+newGame('gefecht');
+}
+</script>
+</body>
+</html>
