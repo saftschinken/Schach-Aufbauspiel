@@ -29,8 +29,18 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ status: "ok" }));
   }
 
-  const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  let rel = url.pathname.slice(1);
+  if (rel === "" || rel.endsWith("/")) rel += "index.html";
+  let file = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) {
+    res.writeHead(403);
+    return res.end();
+  }
+  // Ordner ohne Schrägstrich (z. B. /spiel) auf /spiel/ umleiten
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+    res.writeHead(301, { Location: url.pathname + "/" });
+    return res.end();
+  }
   if (!file.startsWith(PUBLIC_DIR + path.sep)) {
     res.writeHead(403);
     return res.end();
