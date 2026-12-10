@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schach-Aufbauspiel</title>
+<meta name="claude:search" content="Spielbarer Gesamtprototyp: ein Dorf aufbauen (Holz, Stein, Erz, Gebäude je Stufe sichtbar ausbauen, Einheiten in Kaserne, Schießstand, Reitstall und Gardehalle ausbilden), auf einer Weltkarte Gegnerdörfer angreifen und die Schlacht rundenbasiert auf einem Schachbrett gegen eine KI austragen.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">♞ <span>Schach-Aufbauspiel</span></div>
+  <div class="chips" id="chips"></div>
+  <nav class="tabs" id="tabs">
+    <button data-v="village" class="on">Dorf</button>
+    <button data-v="world">Weltkarte<span class="dotbadge" id="wbadge" hidden></span></button>
+    <button data-v="battle" id="tabBattle" hidden>Schlacht</button>
+  </nav>
+  <div class="tools">
+    <label class="spd" title="Spielgeschwindigkeit">Tempo
+      <select id="speed"><option value="10">×10</option><option value="30" selected>×30</option><option value="120">×120</option></select></label>
+    <button id="snd" class="ico" title="Ton an/aus" aria-label="Ton an oder aus">🔊</button>
+  </div>
+</header>
+
+<main>
+  <section id="view-village" class="view">
+    <div class="stage">
+      <svg id="scene" viewBox="0 0 1000 640" role="img" aria-label="Dorfansicht" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="hint" id="hint"></div>
+    </div>
+    <aside class="panel" id="panel"></aside>
+  </section>
+
+  <section id="view-world" class="view" hidden>
+    <div class="stage">
+      <svg id="map" viewBox="0 0 1000 640" role="img" aria-label="Weltkarte" preserveAspectRatio="xMidYMid slice"></svg>
+    </div>
+    <aside class="panel" id="mpanel"></aside>
+  </section>
+
+  <section id="view-battle" class="view" hidden>
+    <div class="bstage">
+      <h2 id="bTitle">Schlacht</h2>
+      <p class="sub" id="bSub"></p>
+      <div class="board" id="board" role="grid" aria-label="Schlachtfeld"></div>
+    </div>
+    <aside class="panel">
+      <div class="card">
+        <div class="turn"><span class="chip" id="bChip"></span><span id="bTurn"></span></div>
+        <div class="warn" id="bWarn"></div>
+        <div class="row"><button id="bRetreat">Rückzug</button></div>
+        <p class="small">Jeder Angriff zieht Leben ab. Nahkämpfer rücken nur nach, wenn das Ziel vernichtet ist, und kassieren sonst einen Gegenschlag (halber Angriff des Verteidigers). Bogenschützen schießen und bleiben stehen. Fällt ein Feldherr, ist die Schlacht entschieden.</p>
+      </div>
+      <div class="card">
+        <table><thead><tr><th></th><th>Einheit</th><th>zieht wie</th><th class="num">Leben</th><th class="num">Angr.</th></tr></thead><tbody id="bLegend"></tbody></table>
+      </div>
+      <div class="card"><strong>Gefechtsbericht</strong><ul class="log" id="bLog"></ul></div>
+    </aside>
+    <div class="over" id="bOver"><div class="card"><h2 id="bOverT"></h2><p id="bOverP"></p><button class="pri" id="bDone">Weiter</button></div></div>
+  </section>
+</main>
+
+<div class="modal" id="modal" hidden><div class="card" id="modalCard"></div></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/art.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/village.js"></script>
+<script src="js/world.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aufbau-Prototyp</title>
+<meta name="claude:search" content="Spielbarer Prototyp für den Aufbauteil eines Browser-Strategiespiels. Man sammelt Holz, Stein und Erz, baut Gebäude Stufe für Stufe in einer Bauschleife mit echten Bauzeiten aus, achtet auf Lagerplatz und Bevölkerung und rekrutiert Truppen wie Fußvolk, Bogenschützen, Kavallerie, Garde und Feldherr. Schlichte Dorfansicht mit Gebäudekacheln, Ressourcenleiste und Warteschlangen, ähnlich klassischer Dorfaufbau-Browserspiele.">
+<style>
+/* VOICE: nüchterne Dorfverwaltung, Prototyp ohne Zierrat
+   IDEA: Verwaltungsbuch eines Dorfes, jede Kachel ein Gebäude mit Stufe
+   PICTURE: Dorfplan aus Gebäudekacheln mit großen Stufenzahlen und Baufortschritt
+   COLOUR and TYPE: Pergament und Holz wie der Kampf-Prototyp; System-Sans
+   LAYOUT: Ressourcenleiste oben, Dorfplan und Gebäudedetail links, Schleifen und Truppen rechts */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#16181c);--ink:light-dark(#1b1b1b,#ebe7de);--mute:light-dark(#6b655a,#a29d92);--panel:light-dark(#fffdf8,#20232a);--line:light-dark(#d8cfbd,#343843);--wood:#5b4430;--ok:light-dark(#2f7a3a,#7fd08a);--bad:light-dark(#b23a2e,#ff7a6b);--res:light-dark(#efe4cc,#2a2620);--mil:light-dark(#f1ddd8,#2e2222);--adm:light-dark(#dde6f1,#1f2633)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.top{background:var(--wood);color:#f6efe2;padding:10px max(3vw,12px);display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;position:sticky;top:0;z-index:3}
+.top b{font-variant-numeric:tabular-nums}
+.top .r{display:flex;flex-direction:column;line-height:1.2}
+.top .r small{opacity:.75;font-size:13px}
+.top .full b{color:#ffb4a8}
+.top select{min-height:36px}
+.wrap{max-width:1200px;margin:0 auto;padding:18px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+h1{font-size:28px;line-height:1.1;margin:0 0 4px}
+h2{font-size:18px;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px;background:light-dark(#c9b48a,#3a3226);border:6px solid var(--wood);border-radius:8px}
+.tile{position:relative;border:1px solid #0002;border-radius:8px;padding:8px 10px 12px;cursor:pointer;text-align:left;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;font:inherit;color:var(--ink)}
+.tile.res{background:var(--res)}.tile.mil{background:var(--mil)}.tile.adm{background:var(--adm)}
+.tile.sel{outline:3px solid #f2c230;outline-offset:1px}
+.tile.lock{opacity:.55}
+.tile .nm{font-size:14px;font-weight:600;line-height:1.2;hyphens:auto;overflow-wrap:anywhere}
+a{color:inherit;text-decoration-color:var(--mute);text-underline-offset:3px}
+.tile .lv{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.tile .pb{position:absolute;left:8px;right:8px;bottom:5px;height:4px;background:#0002;border-radius:2px;overflow:hidden}
+.tile .pb i{display:block;height:100%;background:#d9a520}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.main{display:grid;gap:16px}
+.side{display:grid;gap:14px}
+button,select,input{font:inherit;font-size:15px;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,.tile:focus-visible{outline:3px solid #f2c230;outline-offset:2px}
+button.pri{background:var(--wood);color:#fff;border-color:var(--wood)}
+input[type=number]{width:84px;font-size:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;color:var(--mute);font-size:13px}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.no{color:var(--bad)}.yes{color:var(--ok)}
+.small{font-size:13px;color:var(--mute);margin:6px 0 0}
+.q{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.q li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;font-size:14px}
+.q .bar{grid-column:1/-1;height:5px;background:var(--line);border-radius:3px;overflow:hidden}
+.q .bar i{display:block;height:100%;background:#d9a520}
+.q button{min-height:32px;padding:2px 8px;font-size:13px}
+.gl{font-size:20px;line-height:1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px;margin:8px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-variant-numeric:tabular-nums}
+.cost{display:flex;flex-wrap:wrap;gap:4px 12px;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.msg{min-height:1.5em;font-weight:600;color:var(--bad);margin-top:6px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.map{grid-template-columns:repeat(3,minmax(0,1fr))}.tile .lv{font-size:24px}.hide-s{display:none}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<div class="wrap">
+  <div class="main">
+    <section>
+      <h1>Dein Dorf</h1>
+      <p class="sub">Rohstoffe fließen laufend. Baue Gebäude Stufe für Stufe aus, achte auf Lagerplatz und Bevölkerung und stelle Truppen für den Kampf auf.</p>
+      <div class="map" id="map" role="list" aria-label="Dorfplan"></div>
+    </section>
+    <section class="card" id="detail"></section>
+    <section class="card">
+      <h2>Rathaus: alle Ausbauten</h2>
+      <div class="scroll"><table id="blist"></table></div>
+      <p class="small">Kosten und Bauzeit steigen mit jeder Stufe. Ein höheres Rathaus verkürzt alle Bauzeiten.</p>
+    </section>
+  </div>
+  <aside class="side">
+    <div class="card"><h2>Bauschleife <small class="small" id="bqn"></small></h2><ul class="q" id="bq"></ul></div>
+    <div class="card"><h2>Rekrutierung</h2><ul class="q" id="rq"></ul></div>
+    <div class="card"><h2>Truppen im Dorf</h2><table id="troops"></table><p class="small">Diese Einheiten ziehen später im Kampf wie Schachfiguren.</p></div>
+    <div class="card"><h2>Spiel</h2>
+      <div class="row"><button id="cheat">+1000 Rohstoffe (Test)</button><button id="reset">Neues Dorf</button></div>
+      <div class="row" id="confirm" hidden><span>Wirklich alles löschen?</span><button id="yes" class="pri">Ja, neu</button><button id="nope">Nein</button></div>
+      <p class="small">Der Spielstand wird in diesem Browser gespeichert und läuft weiter, während die Seite geschlossen ist.</p>
+    </div>
+  </aside>
+</div>
+<script>
+{
+const R=[['h','Holz'],['s','Stein'],['e','Erz']];
+// Gebäude: Grundkosten, Kostenfaktor, Grundbauzeit (Sek.), Bevölkerung (St. 1), Punkte (St. 1), Max, Voraussetzungen
+const B={
+ rathaus:{n:'Rathaus',k:'adm',c:[90,80,70],f:1.26,t:90,p:5,pt:10,max:30,req:{},d:'Verwaltet alle Bauvorhaben. Jede Stufe verkürzt die Bauzeit aller Gebäude um rund 5 %.'},
+ saege:{n:'Sägewerk',k:'res',c:[50,60,40],f:1.25,t:75,p:5,pt:6,max:30,req:{},d:'Fällt Holz im Wald am Dorfrand.'},
+ bruch:{n:'Steinbruch',k:'res',c:[65,50,40],f:1.27,t:75,p:10,pt:6,max:30,req:{},d:'Bricht Stein aus dem Hang.'},
+ mine:{n:'Erzmine',k:'res',c:[75,65,70],f:1.252,t:90,p:10,pt:6,max:30,req:{},d:'Fördert Erz für Waffen und Rüstungen.'},
+ lager:{n:'Lagerhaus',k:'adm',c:[60,50,40],f:1.265,t:85,p:0,pt:6,max:30,req:{},d:'Begrenzt, wie viel von jedem Rohstoff gelagert werden kann. Was darüber hinaus produziert wird, verfällt.'},
+ hof:{n:'Gehöft',k:'adm',c:[45,40,30],f:1.3,t:100,p:0,pt:5,max:30,req:{},d:'Ernährt Arbeiter und Soldaten. Jedes Gebäude und jede Einheit braucht Bevölkerung.'},
+ versteck:{n:'Erdkeller',k:'adm',c:[50,60,50],f:1.25,t:60,p:2,pt:5,max:10,req:{},d:'Versteckt Rohstoffe vor Plünderern. Wirkt, sobald der Kampfteil angebunden ist.'},
+ exerz:{n:'Exerzierplatz',k:'mil',c:[200,170,90],f:1.26,t:180,p:7,pt:16,max:25,req:{rathaus:3},d:'Bildet Fußtruppen aus. Höhere Stufen bilden schneller aus.'},
+ waffen:{n:'Waffenkammer',k:'mil',c:[220,180,240],f:1.26,t:360,p:20,pt:19,max:20,req:{rathaus:5,exerz:1},d:'Schaltet bessere Einheiten frei: Bogenschützen ab Stufe 2, Garde ab Stufe 8.'},
+ stall:{n:'Reitstall',k:'mil',c:[270,240,260],f:1.26,t:360,p:8,pt:20,max:20,req:{rathaus:10,exerz:5,waffen:5},d:'Bildet Kavallerie aus.'},
+ wall:{n:'Palisade',k:'mil',c:[50,100,20],f:1.26,t:240,p:5,pt:8,max:20,req:{exerz:1},d:'Stärkt die Verteidiger des Dorfes um 4 % je Stufe.'},
+ sitz:{n:'Feldherrnsitz',k:'mil',c:[8000,10000,8000],f:2,t:7200,p:80,pt:512,max:1,req:{rathaus:15,waffen:10},d:'Hier wird der Feldherr ausgebildet. Es kann nur einen geben.'}
+};
+// Einheiten, angelehnt an den Kampf-Prototyp
+const U={
+ fuss:{n:'Fußvolk',g:'♟',chess:'Bauer',c:[50,30,10],p:1,t:300,b:'exerz',req:{},hp:10,atk:4},
+ bogen:{n:'Bogenschützen',g:'♜',chess:'Turm oder Läufer',c:[100,30,60],p:1,t:420,b:'exerz',req:{waffen:2},hp:8,atk:4},
+ garde:{n:'Garde',g:'♛',chess:'Dame',c:[200,150,300],p:6,t:900,b:'exerz',req:{waffen:8},hp:16,atk:7},
+ kav:{n:'Kavallerie',g:'♞',chess:'Springer',c:[125,100,250],p:4,t:600,b:'stall',req:{},hp:12,atk:6},
+ feld:{n:'Feldherr',g:'♚',chess:'König',c:[6000,7000,6000],p:50,t:10800,b:'sitz',req:{},hp:12,atk:3,max:1}
+};
+const QMAX=2,KEY='aufbau-v1';
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.floor(n).toLocaleString('de-DE');
+const dur=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+
+// Formeln
+const prod=L=>L?30*1.163**(L-1):5;                 // pro Stunde
+const cap=L=>Math.round(1000*1.2295**(L-1));
+const farm=L=>Math.round(240*1.1721**(L-1));
+const hide=L=>L?Math.round(150*1.3335**(L-1)):0;
+const popAt=(b,L)=>L?Math.round(B[b].p*1.17**(L-1)):0;
+const costAt=(b,L)=>B[b].c.map(x=>Math.round(x*B[b].f**(L-1)));
+const ptsAt=(b,L)=>{let s=0;for(let i=1;i<=L;i++)s+=Math.round(B[b].pt*1.2**(i-1));return s};
+const timeAt=(b,L,hq)=>B[b].t*1.18**(L-1)*0.95**(hq-1);
+const utime=(u,lv)=>U[u].t*0.94**(Math.max(1,lv)-1);
+
+function fresh(){
+  const lv={};for(const b in B)lv[b]=0;
+  Object.assign(lv,{rathaus:1,lager:1,hof:1});
+  const units={};for(const u in U)units[u]=0;
+  return {res:{h:500,s:500,e:500},lv,bq:[],rq:{exerz:[],stall:[],sitz:[]},units,speed:100,real:Date.now()};
+}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.lv)S=fresh();
+let sel='rathaus',busy=false,note='';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const capNow=()=>cap(S.lv.lager);
+const rate=()=>({h:prod(S.lv.saege),s:prod(S.lv.bruch),e:prod(S.lv.mine)});
+function popUsed(){
+  let n=0;for(const b in B)n+=popAt(b,S.lv[b]);
+  for(const q of S.bq)n+=popAt(q.b,q.to)-popAt(q.b,q.to-1);
+  for(const u in U)n+=S.units[u]*U[u].p;
+  for(const k in S.rq)for(const q of S.rq[k])n+=q.n*U[q.u].p;
+  return n;
+}
+const nextLv=b=>S.lv[b]+S.bq.filter(q=>q.b===b).length+1;
+const reqOk=req=>Object.entries(req).every(([b,l])=>S.lv[b]>=l);
+const reqText=req=>Object.entries(req).filter(([b,l])=>S.lv[b]<l).map(([b,l])=>`${B[b].n} ${l}`).join(', ');
+const afford=c=>R.every(([k],i)=>S.res[k]>=c[i]);
+function waitFor(c){const r=rate();let w=0;R.forEach(([k],i)=>{const miss=c[i]-S.res[k];if(miss>0)w=Math.max(w,miss/r[k]*3600)});return w}
+
+// Zeit voranschreiten lassen, Ereignis für Ereignis
+function advance(dt){
+  let guard=0;
+  while(dt>0&&guard++<10000){
+    let step=dt;
+    if(S.bq[0])step=Math.min(step,S.bq[0].left);
+    for(const k in S.rq)if(S.rq[k][0])step=Math.min(step,S.rq[k][0].left);
+    const r=rate(),c=capNow();
+    for(const [k] of R)S.res[k]=Math.min(c,S.res[k]+r[k]*step/3600);
+    dt-=step;
+    if(S.bq[0]){S.bq[0].left-=step;if(S.bq[0].left<=1e-6){const q=S.bq.shift();S.lv[q.b]=q.to;
+      if(S.bq[0])S.bq[0].left=S.bq[0].dur}}
+    for(const k in S.rq){const q=S.rq[k][0];if(!q)continue;q.left-=step;
+      if(q.left<=1e-6){S.units[q.u]++;q.n--;if(q.n>0)q.left=q.per;else{S.rq[k].shift();if(S.rq[k][0])S.rq[k][0].left=S.rq[k][0].per}}}
+  }
+}
+function sync(){const now=Date.now();advance((now-S.real)/1000*S.speed);S.real=now}
+
+function buildCheck(b){
+  const L=nextLv(b),D=B[b];
+  if(L>D.max)return {ok:false,why:'Höchststufe erreicht'};
+  if(!reqOk(D.req))return {ok:false,why:'Benötigt '+reqText(D.req)};
+  const c=costAt(b,L);
+  if(c.some(x=>x>capNow()))return {ok:false,why:'Lagerhaus zu klein',c,L};
+  const dp=popAt(b,L)-popAt(b,L-1);
+  if(b!=='hof'&&popUsed()+dp>farm(S.lv.hof))return {ok:false,why:'Gehöft zu klein',c,L};
+  if(S.bq.length>=QMAX)return {ok:false,why:'Bauschleife voll',c,L};
+  if(!afford(c))return {ok:false,why:'Rohstoffe in '+dur(waitFor(c)/S.speed),c,L};
+  return {ok:true,c,L};
+}
+function build(b){
+  sync();const k=buildCheck(b);if(!k.ok){note=k.why;return}
+  R.forEach(([r],i)=>S.res[r]-=k.c[i]);
+  const hq=S.lv.rathaus,d=timeAt(b,k.L,hq);
+  S.bq.push({b,to:k.L,dur:d,left:d,c:k.c});note='';save();
+}
+function cancelBuild(i){
+  sync();const q=S.bq[i];
+  // spätere Aufträge desselben Gebäudes bauen darauf auf und fallen mit weg
+  const drop=S.bq.filter((x,j)=>j>=i&&x.b===q.b);
+  for(const x of drop)R.forEach(([r],k)=>S.res[r]=Math.min(capNow(),S.res[r]+x.c[k]));
+  const wasFirst=i===0;
+  S.bq=S.bq.filter(x=>!drop.includes(x));
+  if(wasFirst&&S.bq[0])S.bq[0].left=S.bq[0].dur;
+  save();
+}
+function unitMax(u){
+  const D=U[u],c=D.c;let n=Infinity;
+  R.forEach(([r],i)=>n=Math.min(n,Math.floor(S.res[r]/c[i])));
+  n=Math.min(n,Math.floor((farm(S.lv.hof)-popUsed())/D.p));
+  if(D.max){let have=S.units[u];for(const k in S.rq)for(const q of S.rq[k])if(q.u===u)have+=q.n;n=Math.min(n,D.max-have)}
+  return Math.max(0,n);
+}
+function recruit(u,n){
+  sync();const D=U[u];n=Math.floor(n);
+  if(!(n>0)){note='Anzahl eingeben';return}
+  if(!S.lv[D.b]||!reqOk(D.req)){note='Noch nicht freigeschaltet';return}
+  if(n>unitMax(u)){note='Zu wenig Rohstoffe oder Bevölkerung';return}
+  R.forEach(([r],i)=>S.res[r]-=D.c[i]*n);
+  const per=utime(u,S.lv[D.b]);
+  S.rq[D.b].push({u,n,per,left:per,c:D.c});note='';save();
+}
+function cancelRecruit(k,i){
+  sync();const q=S.rq[k][i];
+  R.forEach(([r],j)=>S.res[r]=Math.min(capNow(),S.res[r]+q.c[j]*q.n));
+  S.rq[k].splice(i,1);if(i===0&&S.rq[k][0])S.rq[k][0].left=S.rq[k][0].per;save();
+}
+const points=()=>Object.keys(B).reduce((s,b)=>s+ptsAt(b,S.lv[b]),0);
+
+function effect(b,L){
+  switch(b){
+    case 'rathaus':return L?`Bauzeit ${Math.round(0.95**(L-1)*100)} %`:'';
+    case 'saege':case 'bruch':case 'mine':return `${fmt(prod(L))} pro Stunde`;
+    case 'lager':return `${fmt(cap(L))} je Rohstoff`;
+    case 'hof':return `${fmt(farm(L))} Bevölkerung`;
+    case 'versteck':return `${fmt(hide(L))} je Rohstoff versteckt`;
+    case 'wall':return `+${L*4} % Verteidigung`;
+    case 'exerz':case 'stall':return L?`Ausbildung ${Math.round(0.94**(L-1)*100)} % der Zeit`:'';
+    case 'waffen':return L>=8?'Bogenschützen, Garde':L>=2?'Bogenschützen':'';
+    default:return '';
+  }
+}
+const costHTML=c=>`<span class="cost">${R.map(([k,n],i)=>`<span class="${S.res[k]>=c[i]?'':'no'}">${n} ${fmt(c[i])}</span>`).join('')}</span>`;
+
+function render(){
+  if(busy)return;
+  const r=rate(),c=capNow(),pu=popUsed(),pf=farm(S.lv.hof);
+  $('top').innerHTML=R.map(([k,n])=>`<div class="r${S.res[k]>=c?' full':''}"><small>${n} (+${fmt(r[k]*S.speed)}/h)</small><b>${fmt(S.res[k])} / ${fmt(c)}</b></div>`).join('')+
+    `<div class="r"><small>Bevölkerung</small><b>${fmt(pu)} / ${fmt(pf)}</b></div><div class="r"><small>Punkte</small><b>${fmt(points())}</b></div>`+
+    `<label class="r"><small>Spieltempo</small><select id="speed">${[1,10,100,1000].map(v=>`<option value="${v}"${S.speed===v?' selected':''}>${v}×</option>`).join('')}</select></label>`;
+
+  $('map').innerHTML=Object.keys(B).map(b=>{
+    const D=B[b],q=S.bq[0]&&S.bq[0].b===b?S.bq[0]:null,lock=!S.lv[b]&&!reqOk(D.req);
+    return `<button class="tile ${D.k}${sel===b?' sel':''}${lock?' lock':''}" data-sel="${b}" role="listitem" aria-label="${D.n} Stufe ${S.lv[b]}"><span class="nm">${D.n}</span><span class="lv">${S.lv[b]}</span>${q?`<span class="pb"><i style="width:${(1-q.left/q.dur)*100}%"></i></span>`:''}</button>`}).join('');
+
+  // Detail
+  const D=B[sel],L=S.lv[sel],k=buildCheck(sel);
+  let h=`<h2>${D.n} <span class="small">Stufe ${L}</span></h2><p style="margin:0">${D.d}</p><dl class="kv">`;
+  if(effect(sel,L))h+=`<dt>Jetzt</dt><dd>${effect(sel,L)}</dd>`;
+  if(k.L&&effect(sel,k.L))h+=`<dt>Stufe ${k.L}</dt><dd>${effect(sel,k.L)}</dd>`;
+  if(k.c)h+=`<dt>Kosten</dt><dd>${costHTML(k.c)}</dd><dt>Bauzeit</dt><dd>${dur(timeAt(sel,k.L,S.lv.rathaus)/S.speed)}</dd><dt>Bevölkerung</dt><dd>+${popAt(sel,k.L)-popAt(sel,k.L-1)}</dd>`;
+  h+=`</dl><div class="row"><button class="pri" data-build="${sel}"${k.ok?'':' disabled'}>${k.L?'Ausbau auf Stufe '+k.L:'Ausbauen'}</button><span class="${k.ok?'':'no'}">${k.ok?'':k.why}</span></div>`;
+  const us=Object.keys(U).filter(u=>U[u].b===sel);
+  if(us.length){
+    h+=`<h2 style="margin-top:16px">Ausbilden</h2><div class="scroll"><table><thead><tr><th></th><th>Einheit</th><th>Kosten je Einheit</th><th class="num hide-s">Zeit</th><th>Anzahl</th></tr></thead><tbody>`+
+    us.map(u=>{const X=U[u],open=L>0&&reqOk(X.req),mx=open?unitMax(u):0;
+      return `<tr><td class="gl">${X.g}</td><td>${X.n}<br><span class="small">zieht wie ${X.chess}, Leben ${X.hp}, Angriff ${X.atk}${X.max?', max. '+X.max:''}</span></td>
+      <td>${costHTML(X.c)}<span class="small">Bevölkerung ${X.p}</span></td><td class="num hide-s">${dur(utime(u,L)/S.speed)}</td>
+      <td>${open?`<div class="row" style="margin:0"><input type="number" min="1" id="n-${u}" data-keep placeholder="0" aria-label="Anzahl ${X.n}"><button data-max="${u}">max. ${mx}</button><button class="pri" data-rec="${u}">Los</button></div>`:`<span class="no">${L?'Benötigt '+reqText(X.req):'Gebäude fehlt'}</span>`}</td></tr>`}).join('')+`</tbody></table></div>`;
+  }
+  h+=`<div class="msg">${note}</div>`;
+  const keep={};document.querySelectorAll('[data-keep]').forEach(i=>keep[i.id]=i.value);
+  const foc=document.activeElement&&document.activeElement.id;
+  $('detail').innerHTML=h;
+  for(const id in keep)if($(id))$(id).value=keep[id];
+  if(foc&&$(foc))$(foc).focus();
+
+  $('blist').innerHTML=`<thead><tr><th>Gebäude</th><th class="num">Stufe</th><th>Kosten nächste Stufe</th><th class="num hide-s">Zeit</th><th></th></tr></thead><tbody>`+
+    Object.keys(B).map(b=>{const k=buildCheck(b),X=B[b];
+      return `<tr><td><a href="#" data-sel="${b}">${X.n}</a></td><td class="num">${S.lv[b]}</td><td>${k.c?costHTML(k.c):'<span class="small">'+k.why+'</span>'}</td>
+      <td class="num hide-s">${k.c?dur(timeAt(b,k.L,S.lv.rathaus)/S.speed):''}</td>
+      <td>${k.ok?`<button data-build="${b}">Stufe ${k.L}</button>`:k.c?`<span class="small no">${k.why}</span>`:''}</td></tr>`}).join('')+'</tbody>';
+
+  $('bqn').textContent=`(${S.bq.length}/${QMAX})`;
+  let t=0;
+  $('bq').innerHTML=S.bq.length?S.bq.map((q,i)=>{t+=i?q.dur:q.left;
+    return `<li><span>${B[q.b].n} → Stufe ${q.to}<br><span class="small">${i?'wartet, fertig in ':'noch '}${dur(t/S.speed)}</span></span><button data-cb="${i}">Abbrechen</button>${i?'':`<span class="bar"><i style="width:${(1-q.left/q.dur)*100}%"></i></span>`}</li>`}).join(''):'<li class="small">Nichts im Bau. Wähle ein Gebäude im Dorfplan.</li>';
+
+  const rows=[];
+  for(const k in S.rq){let t=0;S.rq[k].forEach((q,i)=>{t+=(i?q.per:q.left)+q.per*(q.n-1);
+    rows.push(`<li><span>${U[q.u].g} ${q.n}× ${U[q.u].n} <span class="small">(${B[k].n})</span><br><span class="small">nächste in ${dur((i?q.per:q.left)/S.speed)}, alle in ${dur(t/S.speed)}</span></span><button data-cr="${k}:${i}">Abbrechen</button>${i?'':`<span class="bar"><i style="width:${(1-q.left/q.per)*100}%"></i></span>`}</li>`)})}
+  $('rq').innerHTML=rows.join('')||'<li class="small">Keine Ausbildung. Baue den Exerzierplatz (Rathaus 3).</li>';
+
+  $('troops').innerHTML=`<thead><tr><th></th><th>Einheit</th><th class="num">Anzahl</th></tr></thead><tbody>`+Object.keys(U).map(u=>`<tr><td class="gl">${U[u].g}</td><td>${U[u].n}</td><td class="num">${fmt(S.units[u])}</td></tr>`).join('')+'</tbody>';
+}
+
+function loop(){sync();render()}
+document.addEventListener('pointerdown',()=>busy=true);
+document.addEventListener('pointerup',()=>setTimeout(()=>busy=false,0));
+document.addEventListener('pointercancel',()=>busy=false);
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-sel],[data-build],[data-cb],[data-cr],[data-rec],[data-max]');if(!el)return;
+  e.preventDefault();busy=false;
+  const d=el.dataset;
+  if(d.sel){sel=d.sel;note='';if(el.tagName==='A')$('detail').scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(d.build)build(d.build);
+  else if(d.cb)cancelBuild(+d.cb);
+  else if(d.cr){const [k,i]=d.cr.split(':');cancelRecruit(k,+i)}
+  else if(d.max){sync();$('n-'+d.max).value=unitMax(d.max)}
+  else if(d.rec){recruit(d.rec,+$('n-'+d.rec).value);const i=$('n-'+d.rec);if(i&&!note)i.value=''}
+  render();
+});
+document.addEventListener('change',e=>{if(e.target.id==='speed'){sync();S.speed=+e.target.value;save();render()}});
+$('cheat').onclick=()=>{sync();for(const [k] of R)S.res[k]=Math.min(capNow(),S.res[k]+1000);save();render()};
+$('reset').onclick=()=>{$('confirm').hidden=false};
+$('nope').onclick=()=>{$('confirm').hidden=true};
+$('yes').onclick=()=>{S=fresh();sel='rathaus';note='';save();$('confirm').hidden=true;render()};
+sync();render();save();
+setInterval(loop,500);setInterval(save,5000);
+addEventListener('pagehide',()=>{sync();save()});
+}
+</script>
+</body>
+</html>
