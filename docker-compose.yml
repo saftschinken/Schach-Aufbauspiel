@@ -1,0 +1,32 @@
+# Eigenes Compose-Projekt "schach": eigener Container, eigenes Netzwerk,
+# eigenes Volume. Berührt keine anderen Container auf dem Server.
+name: schach
+
+services:
+  game:
+    build: .
+    image: schach-aufbauspiel:latest
+    container_name: schach-game
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATA_DIR: /app/data
+    ports:
+      # Host-Port und Bind-Adresse kommen aus .env (siehe .env.example).
+      # Standard: Port 8090 auf allen Schnittstellen.
+      - "${GAME_BIND:-0.0.0.0}:${GAME_PORT:-8090}:3000"
+    volumes:
+      - schach-data:/app/data
+    networks:
+      - schach-net
+    mem_limit: 512m
+    cpus: 0.5
+
+networks:
+  schach-net:
+    name: schach-net
+
+volumes:
+  schach-data:
+    name: schach-data
