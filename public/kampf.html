@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kampf-Prototyp</title>
-<meta name="claude:search" content="Spielbarer Prototyp eines rundenbasierten Kampfes auf einem 8x8-Schachbrett. Zwei Spieler ziehen abwechselnd am selben Gerät mit Armeegruppen wie Kavallerie, Bogenschützen und Fußvolk, die sich wie Schachfiguren bewegen. Wahlweise klassisches Schlagen oder Gefecht mit Truppenstärke und Fernkampf.">
+<meta name="claude:search" content="Spielbarer Prototyp eines rundenbasierten Kampfes auf einem 8x8-Schachbrett. Zwei Spieler ziehen abwechselnd am selben Gerät mit Armeegruppen wie Kavallerie, Bogenschützen und Fußvolk, die sich wie Schachfiguren bewegen. Gekämpft wird mit Angriff und Lebenspunkten, Bogenschützen greifen aus der Ferne an.">
 <style>
 /* VOICE: nüchterner Kriegsrat, Prototyp ohne Zierrat
    IDEA: Kartentisch eines Feldlagers, Truppenmarken auf einem Brett
@@ -76,14 +76,7 @@ td.num{text-align:right;white-space:nowrap}
         <button id="undo">Zug zurück</button>
         <button id="new" class="pri">Neues Spiel</button>
       </div>
-      <div class="row" style="align-items:center">
-        <label for="mode">Kampfregel</label>
-        <select id="mode">
-          <option value="gefecht">Gefecht (Stärke, Fernkampf)</option>
-          <option value="klassisch">Klassisch (Schlagen wie Schach)</option>
-        </select>
-      </div>
-      <p class="small" id="modeinfo"></p>
+      <p class="small">Jeder Angriff zieht Lebenspunkte ab. Nahkämpfer rücken nur nach, wenn das Ziel vernichtet ist, und kassieren sonst einen Gegenschlag (halber Angriff des Verteidigers). Bogenschützen schießen und bleiben stehen. Wer den gegnerischen Feldherrn vernichtet, gewinnt.</p>
     </div>
     <div class="card">
       <table>
@@ -116,14 +109,14 @@ const FILES='abcdefgh';
 const $=id=>document.getElementById(id);
 let S,hist=[],sel=null,targets=[];
 
-function fresh(mode){
+function fresh(){
   const b=Array.from({length:8},()=>Array(8).fill(null));
   const back='RNBQKBNR';
   for(let c=0;c<8;c++){
     b[0][c]=mk(back[c],1);b[1][c]=mk('P',1);
     b[6][c]=mk('P',0);b[7][c]=mk(back[c],0);
   }
-  return {b,turn:0,mode,log:[],last:null,winner:null,n:1};
+  return {b,turn:0,log:[],last:null,winner:null,n:1};
 }
 function mk(t,side){return {t,side,hp:T[t].hp}}
 const on=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
@@ -173,10 +166,7 @@ function act(fr,fc,m){
     line=`${who}: ${A.name} ${from} → ${to}`;
   }else{
     const d=b[m.r][m.c],Dn=T[d.t].name;
-    if(S.mode==='klassisch'){
-      killedKing=d.t==='K';b[m.r][m.c]=a;b[fr][fc]=null;
-      line=`${who}: ${A.name} ${from} schlägt ${Dn} auf ${to}`;
-    }else{
+    {
       d.hp-=A.atk;
       if(d.hp<=0){
         killedKing=d.t==='K';b[m.r][m.c]=null;
@@ -217,14 +207,13 @@ function click(r,c){
 
 function unitHTML(p){
   const A=T[p.t],f=p.hp/A.hp,cls=f<=.34?' crit':f<=.67?' hurt':'';
-  const g=S.mode==='gefecht';
-  const bar=g?`<span class="hp"><i style="width:${Math.max(0,f*100)}%"></i></span>`:'';
-  const st=g?`<span class="st"><span title="Angriff">${SWORD}${A.atk}</span><span title="Lebenspunkte">${HEART}${p.hp}</span></span>`:'';
-  return `<span class="u s${p.side}${cls}" title="${A.name} (${A.chess})${g?`, Angriff ${A.atk}, Lebenspunkte ${p.hp}/${A.hp}`:''}"><span class="g">${A.g}</span><span class="n">${A.short}</span>${st}${bar}</span>`;
+  const bar=`<span class="hp"><i style="width:${Math.max(0,f*100)}%"></i></span>`;
+  const st=`<span class="st"><span title="Angriff">${SWORD}${A.atk}</span><span title="Lebenspunkte">${HEART}${p.hp}</span></span>`;
+  return `<span class="u s${p.side}${cls}" title="${A.name} (${A.chess}), Angriff ${A.atk}, Lebenspunkte ${p.hp}/${A.hp}"><span class="g">${A.g}</span><span class="n">${A.short}</span>${st}${bar}</span>`;
 }
 
 function render(){
-  const b=S.b,sp=sel&&b[sel[0]][sel[1]],ranged=S.mode==='gefecht'&&sp&&T[sp.t].ranged;
+  const b=S.b,sp=sel&&b[sel[0]][sel[1]],ranged=sp&&T[sp.t].ranged;
   let h='';
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){
     const t=targets.find(m=>m.r===r&&m.c===c);
@@ -243,10 +232,6 @@ function render(){
   $('warn').textContent=S.winner==null&&threatened(b,S.turn)?'Achtung: dein Feldherr wird bedroht!':'';
   $('log').innerHTML=S.log.map(l=>`<li>${l}</li>`).join('');
   $('undo').disabled=!hist.length;
-  $('mode').value=S.mode;
-  $('modeinfo').textContent=S.mode==='gefecht'
-    ?'Jeder Angriff zieht Stärke ab. Nahkämpfer rücken nur nach, wenn das Ziel vernichtet ist, und kassieren sonst einen Gegenschlag (halber Angriff des Verteidigers). Bogenschützen schießen und bleiben stehen. Wer den gegnerischen Feldherrn vernichtet, gewinnt.'
-    :'Wie im Schach: Angreifer schlägt das Ziel sofort. Wer den gegnerischen Feldherrn schlägt, gewinnt (kein Schachmatt nötig).';
   $('legend').innerHTML=['P','N','B','R','Q','K'].map(k=>{const A=T[k];
     return `<tr><td class="gl">${A.g}</td><td>${A.name}${A.ranged?' <small>(Fern)</small>':''}</td><td>${A.chess}</td><td class="num">${A.hp}</td><td class="num">${A.atk}</td></tr>`}).join('');
   const ov=$('over');
@@ -255,17 +240,13 @@ function render(){
   else ov.classList.remove('on');
 }
 
-function newGame(mode){S=fresh(mode||$('mode').value);hist=[];sel=null;targets=[];render()}
+function newGame(){S=fresh();hist=[];sel=null;targets=[];render()}
 $('board').addEventListener('click',e=>{const q=e.target.closest('.sq');if(q)click(+q.dataset.r,+q.dataset.c)});
 $('undo').addEventListener('click',()=>{if(!hist.length)return;S=JSON.parse(hist.pop());sel=null;targets=[];render()});
 $('new').addEventListener('click',()=>newGame());
 $('again').addEventListener('click',()=>newGame());
 $('over').addEventListener('click',e=>{if(e.target===$('over'))$('over').classList.remove('on')});
-$('mode').addEventListener('change',e=>{
-  if(hist.length===0)newGame(e.target.value);
-  else{S.mode=e.target.value;render();S.log.unshift(`Regel gewechselt: ${S.mode==='gefecht'?'Gefecht':'Klassisch'}`);render()}
-});
-newGame('gefecht');
+newGame();
 }
 </script>
 </body>
